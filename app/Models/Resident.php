@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\Schema;
 
 class Resident extends Model
 {
@@ -32,6 +33,11 @@ class Resident extends Model
         'education_attainment',
         'relationship_to_head',
         'PSC_with_disability',
+        'pwd_type',
+        'is_solo_parent',
+        'is_4ps_beneficiary',
+        'is_indigenous',
+        'is_indigent',
         'status',
         'vital_status',
     ];
@@ -40,9 +46,40 @@ class Resident extends Model
         'birth_date' => 'date',
         'monthly_income' => 'decimal:2',
         'PSC_with_disability' => 'boolean',
+        'is_solo_parent' => 'boolean',
+        'is_4ps_beneficiary' => 'boolean',
+        'is_indigenous' => 'boolean',
+        'is_indigent' => 'boolean',
     ];
 
     protected $appends = ['age', 'full_name'];
+
+    /* ============================================================
+     | DECEASED RESIDENTS
+     | Deceased residents must not be added to programs, patient
+     | lists or notices. Use Resident::notDeceased() when searching
+     | or listing people who can take part in something.
+     ============================================================ */
+
+    public function scopeNotDeceased($query)
+    {
+        return $query->where(function ($q) {
+            $q->where(function ($w) {
+                $w->whereNull('status')->orWhere('status', '!=', 'deceased');
+            });
+
+            if (Schema::hasColumn('residents', 'vital_status')) {
+                $q->where(function ($w) {
+                    $w->whereNull('vital_status')->orWhere('vital_status', '!=', 'deceased');
+                });
+            }
+        });
+    }
+
+    public function isDeceased(): bool
+    {
+        return $this->status === 'deceased' || ($this->vital_status ?? null) === 'deceased';
+    }
 
     /* ============================================================
      | RELATIONSHIPS

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -227,6 +228,9 @@ class ProgramRequestController extends Controller
         $users = DB::table('users')
             ->leftJoin('residents', 'residents.id', '=', 'users.resident_id')
             ->where('users.account_status', 'active')
+            ->where(function ($q) {
+                $this->notDeceased($q); // deceased residents are never offered as recipients
+            })
             ->select('users.id', 'users.email', 'residents.first_name', 'residents.last_name')
             ->get()
             ->map(function ($u) use ($roles, $zoneByUser) {
@@ -441,6 +445,7 @@ class ProgramRequestController extends Controller
 
     /**
      * Turn the approver's audience choices into a list of ACTIVE user ids.
+     * Accounts that belong to a deceased resident are always left out.
      *
      * audience = {
      *   everyone: bool,        // every active account
@@ -451,7 +456,11 @@ class ProgramRequestController extends Controller
      */
     private function resolveAudience(array $audience, array $legacyUserIds = []): array
     {
-        $active = fn() => DB::table('users')->where('users.account_status', 'active');
+        $active = fn() => DB::table('users')
+            ->where('users.account_status', 'active')
+            ->where(function ($q) {
+                $this->notDeceased($q);
+            });
         $ids = [];
 
         if (!empty($audience['everyone'])) {
@@ -496,6 +505,25 @@ class ProgramRequestController extends Controller
         }
 
         return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /**
+     * Exclude accounts whose resident is deceased (vital_status, or status, = 'deceased').
+     * Apply inside a where() closure on a query that selects from `users`.
+     */
+    private function notDeceased($query)
+    {
+        return $query->whereNotExists(function ($s) {
+            $s->select(DB::raw(1))
+                ->from('residents as dr')
+                ->whereColumn('dr.id', 'users.resident_id')
+                ->where(function ($w) {
+                    $w->where('dr.status', 'deceased');
+                    if (Schema::hasColumn('residents', 'vital_status')) {
+                        $w->orWhere('dr.vital_status', 'deceased');
+                    }
+                });
+        });
     }
 
     /** @return array{0:bool,1:bool} [isApprover, isRequester] */

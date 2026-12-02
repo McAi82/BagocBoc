@@ -45,6 +45,7 @@ class HouseholdController extends Controller
             'OSY_count' => 'nullable|integer|min:0',
             'ISY_count' => 'nullable|integer|min:0',
             'type_of_dwelling_unit' => 'nullable|string|max:255',
+            'has_electricity' => 'nullable|boolean',
             'food_production_type_ids' => 'nullable|array',
             'food_production_type_ids.*' => 'exists:food_production_types,id',
             'residents' => 'required|array',
@@ -91,6 +92,7 @@ class HouseholdController extends Controller
                     'OSY_count' => $request->OSY_count ?? 0,
                     'ISY_count' => $request->ISY_count ?? 0,
                     'type_of_dwelling_unit' => $request->type_of_dwelling_unit ?? 'Unknown',
+                    'has_electricity' => $request->has_electricity, // null = not recorded
                 ]);
 
                 if ($request->has('food_production_type_ids')) {
@@ -340,8 +342,11 @@ class HouseholdController extends Controller
                 'address',
                 'address.barangayZone',
                 'residents',
-                'censusRecords',
+                'censusRecords' => function ($q) {
+                    $q->orderByDesc('census_year')->orderByDesc('id');
+                },
                 'censusRecords.householdEnvironment',
+                'censusRecords.foodProductionTypes',
                 'geotag',
             ])->find($id);
 

@@ -1,5 +1,5 @@
-export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Barangay Bagocboc'
-export const APP_ENV = import.meta.env.VITE_APP_ENV || 'development'
+export const APP_NAME = import.meta.env.VITE_APP_NAME
+export const APP_ENV = import.meta.env.VITE_APP_ENV
 
 export const ROLES = {
   SUPER_ADMIN: 'Super Admin',

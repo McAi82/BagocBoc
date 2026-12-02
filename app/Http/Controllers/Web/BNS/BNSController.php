@@ -16,6 +16,7 @@ use App\Models\MaternalProfile;
 use App\Models\LactatingRecord;
 use App\Models\ProgramParticipant;
 use App\Models\OptPlusAssessment;
+use App\Http\Controllers\Web\BNS\Concerns\ExtraConsolidations;
 use App\Support\ReportPeriod;
 use App\Support\WhoWeightForAge;
 use App\Traits\SendsNotifications;
@@ -26,10 +27,48 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class BNSController extends Controller
 {
-    use SendsNotifications;
+    use SendsNotifications, ExtraConsolidations;
+
+    /** Every demographic type the consolidation / report endpoints accept. */
+    private const CONSOLIDATION_TYPES = [
+        'household',
+        'family',
+        'gender',
+        'age',
+        'pregnant',
+        'breastfeeding',
+        'child-nutrition',
+        'civil-status',
+        'education',
+        'livelihood',
+        'sectors',
+        'voters',
+        'wash',
+        'income',
+        'child-services',
+    ];
+
+    private const CONSOLIDATION_LABELS = [
+        'household' => 'Household',
+        'family' => 'Family',
+        'gender' => 'Gender',
+        'age' => 'Age Group',
+        'pregnant' => 'Pregnant',
+        'breastfeeding' => 'Breastfeeding',
+        'child-nutrition' => 'Child Nutrition (0-23 months)',
+        'civil-status' => 'Civil Status',
+        'education' => 'Educational Attainment',
+        'livelihood' => 'Occupation / Livelihood',
+        'sectors' => 'Vulnerable & Special Sectors',
+        'voters' => 'Registered Voters',
+        'wash' => 'Water, Sanitation & Housing',
+        'income' => 'Household Income',
+        'child-services' => 'Child Health Services',
+    ];
 
     /**
      * Get BNS dashboard statistics
@@ -41,7 +80,7 @@ class BNSController extends Controller
                 'total_records' => RecordActivityLog::count(),
                 'total_households' => Household::count(),
                 'total_zones' => BarangayZone::count(),
-                'total_demographics' => 7,
+                'total_demographics' => count(self::CONSOLIDATION_TYPES),
                 'pending_records' => RecordActivityLog::where('data_status', 'Pending')->count(),
                 'approved_records' => RecordActivityLog::where('data_status', 'Approved')->count(),
             ];
@@ -172,7 +211,7 @@ class BNSController extends Controller
     public function consolidateDemographic(Request $request, $type)
     {
         try {
-            $validTypes = ['household', 'family', 'gender', 'age', 'pregnant', 'breastfeeding', 'child-nutrition'];
+            $validTypes = self::CONSOLIDATION_TYPES;
 
             if (!in_array($type, $validTypes)) {
                 return $this->respondError('Invalid demographic type', null, 422);
@@ -904,7 +943,8 @@ class BNSController extends Controller
 
     /**
      * Child nutrition (0-23 months) — from each child's latest OPT Plus assessment.
-     * Status = WHO weight-for-age: Underweight (below -2 SD), Normal, Overweight (above +2 SD).
+     * Status = WHO weight-for-age: Severely Underweight (below -3 SD), Underweight (-3 to below -2 SD),
+     * Normal, Overweight (above +2 SD).
      */
     private function getChildNutritionConsolidation($request)
     {
@@ -916,8 +956,10 @@ class BNSController extends Controller
             $children = Resident::whereNotNull('birth_date')
                 ->where('birth_date', '<=', $p->asOf)
                 ->where('birth_date', '>', $p->asOf->copy()->subMonths(24))
-                ->where(function ($q) {
-                    $q->whereNull('vital_status')->orWhere('vital_status', '!=', 'deceased');
+                ->when(Schema::hasColumn('residents', 'vital_status'), function ($q) {
+                    $q->where(function ($w) {
+                        $w->whereNull('vital_status')->orWhere('vital_status', '!=', 'deceased');
+                    });
                 })
                 ->where(function ($q) {
                     $q->whereNull('status')->orWhere('status', '!=', 'deceased');
@@ -937,6 +979,7 @@ class BNSController extends Controller
             $pct   = fn($n) => $total > 0 ? round(($n / $total) * 100, 1) : 0;
 
             $status = [
+                WhoWeightForAge::SEVERELY_UNDERWEIGHT => 0,
                 WhoWeightForAge::UNDERWEIGHT => 0,
                 WhoWeightForAge::NORMAL      => 0,
                 WhoWeightForAge::OVERWEIGHT  => 0,
@@ -1008,6 +1051,10 @@ class BNSController extends Controller
 
             $zoneCounts = array_filter($zoneCounts, fn($c, $k) => !($k === 'No Zone' && $c === 0), ARRAY_FILTER_USE_BOTH);
 
+            // OPT Plus coverage: children weighed inside the period vs. not weighed
+            $notAssessed = $status['Not Assessed'];
+            $coverage = ['Assessed (OPT Plus)' => $total - $notAssessed, 'Not Assessed' => $notAssessed];
+
             return $this->buildReport(
                 'child-nutrition',
                 $breakdown,
@@ -1015,8 +1062,9 @@ class BNSController extends Controller
                     'age_brackets' => $this->toRows($brackets),
                     'sex'          => $this->toRows($sex),
                     'by_zone'      => $this->toRows($zoneCounts),
+                    'opt_coverage' => $this->toRows($coverage),
                 ],
-                ['age_brackets' => 'By Age Bracket', 'sex' => 'By Sex', 'by_zone' => 'By Zone'],
+                ['age_brackets' => 'By Age Bracket', 'sex' => 'By Sex', 'by_zone' => 'By Zone', 'opt_coverage' => 'OPT Plus Coverage'],
                 ['Children 0-23 months', ['No.', 'Child', 'Sex', 'Age (mos)', 'Zone', 'Household No.', 'Last Weighed', 'Weight (kg)', 'Status']],
                 $this->numberedRows($list),
                 $request,
@@ -1048,7 +1096,7 @@ class BNSController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'demographic' => 'required|string|in:household,family,gender,age,pregnant,breastfeeding,child-nutrition,all',
+                'demographic' => 'required|string|in:' . implode(',', self::CONSOLIDATION_TYPES) . ',all',
                 'generate_all' => 'required|boolean',
                 'period' => 'nullable|string|in:monthly,quarterly,yearly',
                 'year' => 'nullable|integer|min:2000|max:2100',
@@ -1070,7 +1118,7 @@ class BNSController extends Controller
             $reportIds = [];
 
             if ($generateAll || $demographic === 'all') {
-                $types = ['household', 'family', 'gender', 'age', 'pregnant', 'breastfeeding', 'child-nutrition'];
+                $types = self::CONSOLIDATION_TYPES;
 
                 foreach ($types as $type) {
                     $data = $this->getConsolidatedData($type, $request);
@@ -1232,7 +1280,7 @@ class BNSController extends Controller
 
     private function getDemographicFromId($id, $request = null)
     {
-        $demographics = ['household', 'family', 'gender', 'age', 'pregnant', 'breastfeeding', 'child-nutrition'];
+        $demographics = self::CONSOLIDATION_TYPES;
         // Reports are not stored: the page passes ?demographic=...&period=...&year=... to regenerate the same report
         if ($request && in_array($request->query('demographic'), $demographics, true)) {
             return $request->query('demographic');
@@ -1259,6 +1307,22 @@ class BNSController extends Controller
                     return $this->getBreastfeedingConsolidation($request);
                 case 'child-nutrition':
                     return $this->getChildNutritionConsolidation($request);
+                case 'civil-status':
+                    return $this->getCivilStatusConsolidation($request);
+                case 'education':
+                    return $this->getEducationConsolidation($request);
+                case 'livelihood':
+                    return $this->getLivelihoodConsolidation($request);
+                case 'sectors':
+                    return $this->getSectorsConsolidation($request);
+                case 'voters':
+                    return $this->getVotersConsolidation($request);
+                case 'wash':
+                    return $this->getWashConsolidation($request);
+                case 'income':
+                    return $this->getIncomeConsolidation($request);
+                case 'child-services':
+                    return $this->getChildServicesConsolidation($request);
                 default:
                     return $this->getDefaultConsolidation($request);
             }
@@ -1287,15 +1351,6 @@ class BNSController extends Controller
 
     private function getDemographicLabel($type)
     {
-        $labels = [
-            'household' => 'Household',
-            'family' => 'Family',
-            'gender' => 'Gender',
-            'age' => 'Age Group',
-            'pregnant' => 'Pregnant',
-            'breastfeeding' => 'Breastfeeding',
-            'child-nutrition' => 'Child Nutrition (0-23 months)',
-        ];
-        return $labels[$type] ?? ucfirst($type);
+        return self::CONSOLIDATION_LABELS[$type] ?? ucfirst($type);
     }
 }

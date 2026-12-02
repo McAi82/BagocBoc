@@ -45,7 +45,8 @@ class PatientController extends Controller
 
         $search = $request->search;
 
-        $residents = Resident::where(function ($q) use ($search) {
+        // Deceased residents cannot be enrolled as patients, so they are not offered here
+        $residents = Resident::notDeceased()->where(function ($q) use ($search) {
             $q->where('first_name', 'LIKE', "%{$search}%")
                 ->orWhere('last_name', 'LIKE', "%{$search}%")
                 ->orWhere('phone_number', 'LIKE', "%{$search}%");
@@ -144,6 +145,15 @@ class PatientController extends Controller
             'treatment_history'  => ['nullable', 'string'],
             'current_status'     => ['nullable', 'string', 'max:255'],
         ]);
+
+        // Guard: deceased residents cannot be enrolled
+        $resident = Resident::find($validated['resident_id']);
+        if ($resident && $resident->isDeceased()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'This resident is recorded as deceased and cannot be added to a patient record.',
+            ], 422);
+        }
 
         // Guard: one patient record per resident
         $existing = PatientRecord::where('resident_id', $validated['resident_id'])->first();

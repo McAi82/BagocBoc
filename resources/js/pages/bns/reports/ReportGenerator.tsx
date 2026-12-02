@@ -188,6 +188,14 @@ export default function ReportGenerator() {
             pregnant: "Pregnant",
             breastfeeding: "Breastfeeding",
             "child-nutrition": "Child Nutrition (0-23 months)",
+            "civil-status": "Civil Status",
+            education: "Educational Attainment",
+            livelihood: "Occupation / Livelihood",
+            sectors: "Vulnerable & Special Sectors",
+            voters: "Registered Voters",
+            wash: "Water, Sanitation & Housing",
+            income: "Household Income",
+            "child-services": "Child Health Services",
         };
         return labels[type] || type.charAt(0).toUpperCase() + type.slice(1);
     };

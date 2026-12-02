@@ -21,6 +21,14 @@ import {
     Baby,
     Search,
     X,
+    Droplets,
+    Wallet,
+    GraduationCap,
+    Briefcase,
+    Syringe,
+    HeartHandshake,
+    Heart,
+    UserCheck,
 } from "lucide-react";
 import PeriodPicker, {
     defaultPeriod,
@@ -42,6 +50,14 @@ const DEMOGRAPHIC_LABELS: Record<string, string> = {
     pregnant: "Pregnant",
     breastfeeding: "Breastfeeding",
     "child-nutrition": "Child Nutrition (0-23 months)",
+    "civil-status": "Civil Status",
+    education: "Educational Attainment",
+    livelihood: "Occupation / Livelihood",
+    sectors: "Vulnerable & Special Sectors",
+    voters: "Registered Voters",
+    wash: "Water, Sanitation & Housing",
+    income: "Household Income",
+    "child-services": "Child Health Services",
 };
 
 const DEMOGRAPHIC_ICONS: Record<string, any> = {
@@ -52,6 +68,14 @@ const DEMOGRAPHIC_ICONS: Record<string, any> = {
     pregnant: TrendingUp,
     breastfeeding: TrendingUp,
     "child-nutrition": Baby,
+    "civil-status": Heart,
+    education: GraduationCap,
+    livelihood: Briefcase,
+    sectors: HeartHandshake,
+    voters: UserCheck,
+    wash: Droplets,
+    income: Wallet,
+    "child-services": Syringe,
 };
 
 const SECTION_TITLES: Record<string, string> = {

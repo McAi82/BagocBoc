@@ -80,13 +80,21 @@ class ResidentController extends Controller
             'occupation' => 'nullable|string|max:255',
             'monthly_income' => 'nullable|numeric|between:0,9999999999.99',
             'education_attainment' => 'nullable|string|max:255',
+            // Vulnerable-sector / BNS fields
+            'relationship_to_head' => 'nullable|string|max:255',
+            'PSC_with_disability' => 'nullable|boolean',
+            'pwd_type' => 'nullable|string|in:Physical,Visual,Hearing,Speech,Intellectual,Psychosocial',
+            'is_solo_parent' => 'nullable|boolean',
+            'is_4ps_beneficiary' => 'nullable|boolean',
+            'is_indigenous' => 'nullable|boolean',
+            'is_indigent' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
             return $this->respondError('Validation error', $validator->errors(), 422);
         }
 
-        $data = $validator->validated();
+        $data = $this->normalizeSectorFlags($validator->validated());
         $data['citizenship'] = $data['citizenship'] ?? 'Filipino';
         $data['voter_status'] = $data['voter_status'] ?? 'Not Registered';
         $data['civil_status'] = $data['civil_status'] ?? 'Single';
@@ -169,13 +177,21 @@ class ResidentController extends Controller
             'occupation' => 'nullable|string|max:255',
             'monthly_income' => 'nullable|numeric|between:0,9999999999.99',
             'education_attainment' => 'sometimes|string|max:255',
+            // Vulnerable-sector / BNS fields
+            'relationship_to_head' => 'nullable|string|max:255',
+            'PSC_with_disability' => 'nullable|boolean',
+            'pwd_type' => 'nullable|string|in:Physical,Visual,Hearing,Speech,Intellectual,Psychosocial',
+            'is_solo_parent' => 'nullable|boolean',
+            'is_4ps_beneficiary' => 'nullable|boolean',
+            'is_indigenous' => 'nullable|boolean',
+            'is_indigent' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
             return $this->respondError('Validation error', $validator->errors(), 422);
         }
 
-        $resident->update($validator->validated());
+        $resident->update($this->normalizeSectorFlags($validator->validated()));
 
         RecordActivityLog::create([
             'encoded_by' => Auth::id(),
@@ -212,6 +228,26 @@ class ResidentController extends Controller
         return $this->respondSuccess(null, 'Resident deleted successfully');
     }
 
+    /**
+     * The sector flag columns are NOT NULL (default false), so a null coming
+     * from the app must become false (or be left alone), never null.
+     * A PWD type only makes sense when the resident is flagged as disabled.
+     */
+    private function normalizeSectorFlags(array $data): array
+    {
+        foreach (['PSC_with_disability', 'is_solo_parent', 'is_4ps_beneficiary', 'is_indigenous', 'is_indigent'] as $flag) {
+            if (array_key_exists($flag, $data)) {
+                $data[$flag] = (bool) $data[$flag];
+            }
+        }
+
+        if (array_key_exists('PSC_with_disability', $data) && !$data['PSC_with_disability']) {
+            $data['pwd_type'] = null;
+        }
+
+        return $data;
+    }
+
     public function show($id)
     {
         try {
@@ -245,6 +281,17 @@ class ResidentController extends Controller
                 'education_attainment' => $resident->education_attainment,
                 'voter_status' => $resident->voter_status,
                 'place_of_birth' => $resident->place_of_birth,
+                'email' => $resident->email,
+                'relationship_to_head' => $resident->relationship_to_head,
+                'PSC_with_disability' => (bool) $resident->PSC_with_disability,
+                'pwd_type' => $resident->pwd_type,
+                'is_solo_parent' => (bool) $resident->is_solo_parent,
+                'is_4ps_beneficiary' => (bool) $resident->is_4ps_beneficiary,
+                'is_indigenous' => (bool) $resident->is_indigenous,
+                'is_indigent' => (bool) $resident->is_indigent,
+                'vital_status' => $resident->vital_status ?? 'alive',
+                'household_id' => $household ? $household->id : null,
+                'relationship_to_household' => $household ? $household->pivot->relationship_to_household : null,
                 'household_number' => $household ? $household->household_number : null,
                 'zone_name' => $household && $household->address && $household->address->barangayZone
                     ? $household->address->barangayZone->name
@@ -892,7 +939,7 @@ class ResidentController extends Controller
             ->latest()
             ->get();
 
-        $certifications->each(fn ($cert) => $cert->append('purge_at'));
+        $certifications->each(fn($cert) => $cert->append('purge_at'));
 
         return $this->respondSuccess($certifications);
     }
@@ -962,7 +1009,7 @@ class ResidentController extends Controller
     public function restoreCertificateRequest($id)
     {
         $cert = Certification::onlyArchived()
-            ->whereHas('requester', fn ($q) => $q->where('resident_id', Auth::user()->resident_id))
+            ->whereHas('requester', fn($q) => $q->where('resident_id', Auth::user()->resident_id))
             ->find($id);
 
         if (!$cert) {

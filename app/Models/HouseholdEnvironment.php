@@ -12,7 +12,7 @@ class HouseholdEnvironment extends Model
 
     public $timestamps = false;
 
-     protected $fillable = [
+    protected $fillable = [
         'household_census_id',
         'toilet_type',
         'water_source',
@@ -23,10 +23,12 @@ class HouseholdEnvironment extends Model
         'OSY_count',
         'ISY_count',
         'type_of_dwelling_unit',
+        'has_electricity',
     ];
 
     protected $casts = [
         'couple_practices_family_planning' => 'boolean',
+        'has_electricity' => 'boolean',
     ];
 
     public function censusRecord(): BelongsTo

@@ -1,7 +1,6 @@
 // api/config.ts
 export const API_CONFIG = {
-    baseURL: "https://ivory-narwhal-758437.hostingersite.com/api",
-    // baseURL: "http://localhost:8000/api",
+    baseURL: import.meta.env.VITE_API_URL + "/api",
     timeout: 60000,
     endpoints: {
         auth: {
@@ -177,6 +176,7 @@ export const API_CONFIG = {
         },
         dashboard: {
             stats: "/web/dashboard/stats",
+            demographics: "/web/dashboard/demographics",
         },
         system: {
             overview: "/web/system/overview",

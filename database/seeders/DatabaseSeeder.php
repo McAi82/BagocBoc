@@ -2426,7 +2426,7 @@ class DatabaseSeeder extends Seeder
             }
             $id = $this->ins('clearances', $row);
             if ($approved) {
-                $this->queuePayment('Clearance', $id, $res, 'Barangay Clearance', $fee, $this->chance(80) ? 'Cash' : 'GCash', "Payment for Barangay Clearance ({$ref})", $this->cap($approved->copy()->addHours($this->r(1, 5))));
+                $this->queuePayment('Clearance', $id, $res, 'Barangay Clearance', $fee, $this->chance(80) ? 'Cash' : 'Cash', "Payment for Barangay Clearance ({$ref})", $this->cap($approved->copy()->addHours($this->r(1, 5))));
             }
             $map = ['pending' => 'pending', 'approved' => 'processing', 'ready_for_release' => 'completed', 'released' => 'completed', 'rejected' => 'cancelled', 'cancelled' => 'cancelled'][$st];
             $o = ['issued' => $issued, 'processed' => $approved ?? $c->copy()->addHours(2), 'cancelled' => $c->copy()->addDay()];
@@ -2698,7 +2698,7 @@ class DatabaseSeeder extends Seeder
             $res = $this->pick($adults);
             $at = $this->dAgo($this->r(1, 100));
             $st = $i === 7 ? 'pending' : ($i === 13 ? 'failed' : 'completed');
-            $method = $i % 3 === 0 ? 'GCash' : 'Cash';
+            $method = $i % 3 === 0 ? 'Cash' : 'Cash';
             if ($st === 'completed') {
                 $this->queuePayment('', 0, $res, $t, (float) $amt, $method, "Payment for {$t}", $at);
             } else {
@@ -2708,7 +2708,7 @@ class DatabaseSeeder extends Seeder
                     'rid' => $res,
                     'type' => $t,
                     'amount' => (float) $amt,
-                    'method' => 'GCash',
+                    'method' => 'Cash',
                     'desc' => "Payment for {$t}",
                     'paidAt' => $at,
                     'link' => ['status' => $st]
@@ -2731,7 +2731,7 @@ class DatabaseSeeder extends Seeder
                 $name .= ' (Sari-Sari Store)';
             }
             $pending = $i === 4 || $i === 25;
-            $specs[] = ['res' => $res, 'name' => $name, 'tax' => $tax, 'amt' => max(5, $amt), 'at' => $this->dAgo($this->r(1, 100)), 'pending' => $pending, 'm' => $this->chance(80) ? 'Cash' : 'GCash'];
+            $specs[] = ['res' => $res, 'name' => $name, 'tax' => $tax, 'amt' => max(5, $amt), 'at' => $this->dAgo($this->r(1, 100)), 'pending' => $pending, 'm' => $this->chance(80) ? 'Cash' : 'Cash'];
         }
         usort($specs, fn($a, $b) => $a['at']->getTimestamp() <=> $b['at']->getTimestamp());
         foreach ($specs as $n => $s) {

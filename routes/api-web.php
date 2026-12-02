@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Web\Auth\AuthController;
 use App\Http\Controllers\Web\Auth\AccountActivationController;
 use App\Http\Controllers\Web\Dashboard\DashboardController;
+use App\Http\Controllers\Web\Dashboard\DemographicsController;
 use App\Http\Controllers\Web\Dashboard\SystemOverviewController;
 use App\Http\Controllers\Web\Residents\ResidentController;
 use App\Http\Controllers\Web\Households\HouseholdController;
@@ -105,6 +106,7 @@ Route::middleware(['auth:sanctum', 'web.access'])->group(function () {
     // 3.2 DASHBOARD
     // ============================================
     Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
+    Route::get('/dashboard/demographics', [DemographicsController::class, 'index']);
     Route::get('/system/overview', [SystemOverviewController::class, 'index']);
     Route::get('/system/logs', [SystemOverviewController::class, 'logs']);
     Route::get('/overall-reports', [OverallReportController::class, 'index']);

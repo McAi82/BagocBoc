@@ -30,6 +30,14 @@ import {
     ChevronRight as ChevronRightIcon,
     ChevronsLeft,
     ChevronsRight,
+    Droplets,
+    Wallet,
+    GraduationCap,
+    Briefcase,
+    Syringe,
+    HeartHandshake,
+    Heart,
+    UserCheck,
 } from "lucide-react";
 import { api } from "../../../api/apiClient";
 import { useAuthStore } from "../../../stores/authStore";
@@ -71,6 +79,54 @@ const DEMOGRAPHIC_TYPES = [
         value: "child-nutrition",
         label: "Child Nutrition (0-23 mos)",
         icon: Baby,
+        color: "red",
+    },
+    {
+        value: "civil-status",
+        label: "Civil Status",
+        icon: Heart,
+        color: "rose",
+    },
+    {
+        value: "education",
+        label: "Educational Attainment",
+        icon: GraduationCap,
+        color: "indigo",
+    },
+    {
+        value: "livelihood",
+        label: "Occupation / Livelihood",
+        icon: Briefcase,
+        color: "orange",
+    },
+    {
+        value: "sectors",
+        label: "Vulnerable & Special Sectors",
+        icon: HeartHandshake,
+        color: "purple",
+    },
+    {
+        value: "voters",
+        label: "Registered Voters",
+        icon: UserCheck,
+        color: "blue",
+    },
+    {
+        value: "wash",
+        label: "Water, Sanitation & Housing",
+        icon: Droplets,
+        color: "teal",
+    },
+    {
+        value: "income",
+        label: "Household Income",
+        icon: Wallet,
+        color: "green",
+    },
+    {
+        value: "child-services",
+        label: "Child Health Services",
+        icon: Syringe,
         color: "red",
     },
 ];
@@ -582,7 +638,7 @@ export default function CollectedRecords() {
             </div>
 
             {/* Demographic Selection Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 {DEMOGRAPHIC_TYPES.map((type) => {
                     const Icon = type.icon;
                     const isSelected = selectedDemographic === type.value;

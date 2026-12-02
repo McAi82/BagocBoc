@@ -11,10 +11,15 @@ use App\Models\BarangayZone;
 use App\Models\Household;
 use App\Models\NutritionAssessment;
 use App\Models\PatientRecord;
+use App\Models\LactatingRecord;
+use App\Models\OptPlusAssessment;
+use App\Support\WhoWeightForAge;
+use Carbon\Carbon;
 use App\Models\CheckupRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class HealthStatsController extends Controller
 {
@@ -144,8 +149,9 @@ class HealthStatsController extends Controller
                         'age_distribution'          => $ageDistribution,
                         'births'                    => $this->getZoneBirths($zone->id),
                         'deaths'                    => $this->getZoneDeaths($zone->id),
-                        'latitude'                  => 8.4198 + ($zone->id * 0.002),
-                        'longitude'                 => 124.5022 + ($zone->id * 0.002),
+                        // Real coordinates from barangay_zones; the old offset formula is only a fallback
+                        'latitude'                  => $zone->latitude !== null ? (float) $zone->latitude : 8.4198 + ($zone->id * 0.002),
+                        'longitude'                 => $zone->longitude !== null ? (float) $zone->longitude : 124.5022 + ($zone->id * 0.002),
                     ];
                 });
 
@@ -165,18 +171,50 @@ class HealthStatsController extends Controller
             ->where('resident_households.status', 'active')
             ->pluck('resident_households.resident_id');
 
+        // Latest OPT Plus assessment per child, classified with the same WHO weight-for-age
+        // rule the BNS child nutrition report uses (so both screens agree).
+        $underweight = 0;
+        $severe = 0;
+        $latest = OptPlusAssessment::whereIn('resident_id', $residentIds)
+            ->orderBy('assessment_date')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('resident_id')
+            ->map(fn($group) => $group->last());
+
+        if ($latest->isNotEmpty()) {
+            $children = Resident::whereIn('id', $latest->keys())->get(['id', 'gender', 'birth_date'])->keyBy('id');
+            foreach ($latest as $residentId => $assessment) {
+                $child = $children->get($residentId);
+                if (!$child || !$child->birth_date) continue;
+
+                $birth = Carbon::parse($child->birth_date);
+                $assessedOn = Carbon::parse($assessment->assessment_date);
+                if ($assessedOn->lt($birth)) continue;
+
+                $result = WhoWeightForAge::classify(
+                    (float) $assessment->weight_kg,
+                    (int) $birth->diffInMonths($assessedOn),
+                    $child->gender
+                );
+                if ($result === WhoWeightForAge::SEVERELY_UNDERWEIGHT) {
+                    $severe++;
+                    $underweight++;
+                } elseif ($result === WhoWeightForAge::UNDERWEIGHT) {
+                    $underweight++;
+                }
+            }
+        }
+
         return [
             'pregnant' => MaternalProfile::whereIn('resident_id', $residentIds)
                 ->where('pregnancy_status', 'pregnant')
                 ->count(),
-            'underweight' => NutritionAssessment::whereIn('participant_id', function ($query) use ($residentIds) {
-                $query->select('id')
-                    ->from('program_participants')
-                    ->whereIn('resident_id', $residentIds);
-            })
-                ->where('nutrition_status', 'underweight')
-                ->count(),
-            'breastfeeding' => 0,
+            'underweight' => $underweight, // includes severely underweight
+            'severely_underweight' => $severe,
+            'breastfeeding' => LactatingRecord::whereIn('resident_id', $residentIds)
+                ->distinct()
+                ->count('resident_id'),
         ];
     }
 
@@ -274,8 +312,10 @@ class HealthStatsController extends Controller
             ->where('household_addresses.zone', $zoneId)
             ->pluck('resident_households.resident_id');
 
+        $column = Schema::hasColumn('residents', 'vital_status') ? 'vital_status' : 'status';
+
         return Resident::whereIn('id', $residentIds)
-            ->where('status', 'deceased')
+            ->where($column, 'deceased')
             ->count();
     }
 }

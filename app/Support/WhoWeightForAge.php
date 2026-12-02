@@ -16,13 +16,15 @@ namespace App\Support;
  * ⚠️ Have the BNS / health office verify these values against the official WHO tables
  * before using the report officially.
  *
- * Classification used by the BNS report (3 groups only):
- *   weight <  -2 SD            => Underweight (includes severely underweight)
+ * Classification used by the BNS report:
+ *   weight <  -3 SD            => Severely Underweight
+ *   -3 SD <= weight < -2 SD    => Underweight
  *   -2 SD <= weight <= +2 SD   => Normal
  *   weight >  +2 SD            => Overweight
  */
 class WhoWeightForAge
 {
+    public const SEVERELY_UNDERWEIGHT = 'Severely Underweight';
     public const UNDERWEIGHT = 'Underweight';
     public const NORMAL      = 'Normal';
     public const OVERWEIGHT  = 'Overweight';
@@ -87,7 +89,7 @@ class WhoWeightForAge
      * @param  float       $weightKg   Weight in kilograms
      * @param  int         $ageMonths  Completed months of age at the time of weighing (0-24)
      * @param  string|null $gender     'Male' or 'Female'
-     * @return string|null Underweight | Normal | Overweight, or null if it can't be classified
+     * @return string|null Severely Underweight | Underweight | Normal | Overweight, or null if it can't be classified
      */
     public static function classify(float $weightKg, int $ageMonths, ?string $gender): ?string
     {
@@ -105,8 +107,9 @@ class WhoWeightForAge
             return null;
         }
 
-        [, $minus2, , , , $plus2] = $table[$ageMonths];
+        [$minus3, $minus2,,,, $plus2] = $table[$ageMonths];
 
+        if ($weightKg < $minus3) return self::SEVERELY_UNDERWEIGHT;
         if ($weightKg < $minus2) return self::UNDERWEIGHT;
         if ($weightKg > $plus2)  return self::OVERWEIGHT;
 

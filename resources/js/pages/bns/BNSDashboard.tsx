@@ -87,7 +87,7 @@ export default function BNSDashboard() {
             icon: PieChart,
             color: "purple",
             path: "/barangay-bagocboc/bns/reports",
-            stats: stats?.total_demographics || 7,
+            stats: stats?.total_demographics || 15,
             statLabel: "Demographic Types",
         },
         {
@@ -261,7 +261,7 @@ export default function BNSDashboard() {
                         </div>
                         <div>
                             <p className="text-2xl font-bold text-theme-text">
-                                {stats?.total_demographics || 7}
+                                {stats?.total_demographics || 15}
                             </p>
                             <p className="text-sm text-theme-textSecondary">
                                 Demographics
@@ -332,9 +332,17 @@ export default function BNSDashboard() {
                             "family",
                             "gender",
                             "age",
+                            "civil-status",
+                            "education",
+                            "livelihood",
+                            "sectors",
+                            "voters",
+                            "wash",
+                            "income",
                             "pregnant",
                             "breastfeeding",
                             "child-nutrition",
+                            "child-services",
                         ].map((type) => (
                             <button
                                 key={type}
@@ -347,7 +355,9 @@ export default function BNSDashboard() {
                             >
                                 {type === "child-nutrition"
                                     ? "child nutrition (0-23 mos)"
-                                    : type}
+                                    : type === "wash"
+                                      ? "water, sanitation & housing"
+                                      : type.replace(/-/g, " ")}
                             </button>
                         ))}
                     </div>
@@ -379,7 +389,7 @@ export default function BNSDashboard() {
                         Generate All Reports
                     </button>
                     <p className="text-xs text-theme-textSecondary mt-2 text-center">
-                        Creates reports for all 7 demographic types
+                        Creates reports for every demographic type
                     </p>
                 </div>
             </div>

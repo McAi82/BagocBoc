@@ -10,6 +10,7 @@ use App\Models\Resident;
 use App\Models\User;
 use App\Models\Household;
 use App\Models\HouseholdCensusRecord;
+use App\Models\FoodProductionType;
 use App\Models\HouseholdEnvironment;
 use App\Models\HouseGeotag;
 use App\Models\RecordActivityLog;
@@ -850,8 +851,10 @@ class ZoneController extends Controller
 
     private function saveCensusData($householdId, $censusData)
     {
+        $year = $censusData['census_year'] ?? date('Y');
+
         $existingCensus = HouseholdCensusRecord::where('household_id', $householdId)
-            ->where('census_year', $censusData['census_year'] ?? date('Y'))
+            ->where('census_year', $year)
             ->first();
 
         if ($existingCensus) {
@@ -860,36 +863,36 @@ class ZoneController extends Controller
                 'monthly_income' => $censusData['monthly_income'] ?? null,
                 'data_status'    => 'Pending',
             ]);
-
-            if (isset($censusData['environment'])) {
-                $environment = HouseholdEnvironment::where('household_census_id', $existingCensus->id)->first();
-                if ($environment) {
-                    $environment->update($censusData['environment']);
-                } else {
-                    HouseholdEnvironment::create(array_merge(
-                        ['household_census_id' => $existingCensus->id],
-                        $censusData['environment']
-                    ));
-                }
-            }
-
-            return $existingCensus;
+            $census = $existingCensus;
+        } else {
+            $census = HouseholdCensusRecord::create([
+                'household_id'   => $householdId,
+                'census_year'    => $year,
+                'census_date'    => $censusData['census_date'] ?? now(),
+                'monthly_income' => $censusData['monthly_income'] ?? null,
+                'encoded_by'     => Auth::id(),
+                'data_status'    => 'Pending',
+            ]);
         }
 
-        $census = HouseholdCensusRecord::create([
-            'household_id'   => $householdId,
-            'census_year'    => $censusData['census_year'] ?? date('Y'),
-            'census_date'    => $censusData['census_date'] ?? now(),
-            'monthly_income' => $censusData['monthly_income'] ?? null,
-            'encoded_by'     => Auth::id(),
-            'data_status'    => 'Pending',
-        ]);
+        // Only keep keys the model accepts (includes has_electricity).
+        if (isset($censusData['environment']) && is_array($censusData['environment'])) {
+            $environment = array_intersect_key(
+                $censusData['environment'],
+                array_flip((new HouseholdEnvironment())->getFillable())
+            );
+            unset($environment['household_census_id']);
 
-        if (isset($censusData['environment'])) {
-            HouseholdEnvironment::create(array_merge(
+            HouseholdEnvironment::updateOrCreate(
                 ['household_census_id' => $census->id],
-                $censusData['environment']
-            ));
+                $environment
+            );
+        }
+
+        // Food production types (pivot: census_food_productions)
+        if (isset($censusData['food_production_type_ids']) && is_array($censusData['food_production_type_ids'])) {
+            $validIds = FoodProductionType::whereIn('id', $censusData['food_production_type_ids'])->pluck('id')->all();
+            $census->foodProductionTypes()->sync($validIds);
         }
 
         return $census;
