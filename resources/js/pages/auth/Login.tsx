@@ -99,7 +99,7 @@ const STYLES = `
 
 // Direct link to your APK file (GitHub Releases, your server, R2/S3, etc.)
 const APK_URL =
-    "https://github.com/yourname/yourrepo/releases/download/v1.0/barangay-bagocboc.apk";
+    "https://github.com/McAi82/BarangayApp/releases/download/v1.0/BarangayApp.apk";
 
 // Who the mobile app is for
 const APP_USERS = ["BHW", "Resident", "Zone Leader"];
