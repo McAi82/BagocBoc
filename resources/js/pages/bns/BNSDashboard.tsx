@@ -354,7 +354,7 @@ export default function BNSDashboard() {
                                 className="px-3 py-2 text-xs bg-theme-background border border-theme rounded-lg hover:bg-theme-hover transition-colors text-theme-text capitalize"
                             >
                                 {type === "child-nutrition"
-                                    ? "child nutrition (0-23 mos)"
+                                    ? "child nutrition (0-59 mos)"
                                     : type === "wash"
                                       ? "water, sanitation & housing"
                                       : type.replace(/-/g, " ")}

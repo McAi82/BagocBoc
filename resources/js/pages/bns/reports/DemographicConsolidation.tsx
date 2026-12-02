@@ -49,7 +49,7 @@ const DEMOGRAPHIC_LABELS: Record<string, string> = {
     age: "Age Group",
     pregnant: "Pregnant",
     breastfeeding: "Breastfeeding",
-    "child-nutrition": "Child Nutrition (0-23 months)",
+    "child-nutrition": "Child Nutrition (0-59 months)",
     "civil-status": "Civil Status",
     education: "Educational Attainment",
     livelihood: "Occupation / Livelihood",
@@ -132,7 +132,7 @@ export default function DemographicConsolidation() {
     const [isDownloading, setIsDownloading] = useState(false);
     const [periodValue, setPeriodValue] =
         useState<PeriodValue>(defaultPeriod());
-    // Filters for the detail table (Children 0-23 months)
+    // Filters for the detail table (Children 0-59 months)
     const [detailSearch, setDetailSearch] = useState("");
     const [detailFilters, setDetailFilters] = useState<Record<number, string>>(
         {},

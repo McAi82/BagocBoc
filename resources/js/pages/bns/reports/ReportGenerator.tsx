@@ -187,7 +187,7 @@ export default function ReportGenerator() {
             age: "Age Group",
             pregnant: "Pregnant",
             breastfeeding: "Breastfeeding",
-            "child-nutrition": "Child Nutrition (0-23 months)",
+            "child-nutrition": "Child Nutrition (0-59 months)",
             "civil-status": "Civil Status",
             education: "Educational Attainment",
             livelihood: "Occupation / Livelihood",

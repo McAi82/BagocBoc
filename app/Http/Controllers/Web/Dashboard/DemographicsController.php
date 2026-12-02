@@ -140,19 +140,21 @@ class DemographicsController extends Controller
                 'Others',
                 'Not specified',
             ]);
+            // Same categories the BNS livelihood report uses (ExtraConsolidations::livelihoodOf),
+            // except that explicit "unemployed" and "nothing stated" are kept apart here.
             $occupation = $this->emptyBuckets([
-                'Farmers / Agricultural Workers',
+                'Farmer / Agricultural Worker',
                 'Fisherfolk',
-                'Teachers / Government Employees',
-                'Private Sector / Office Workers',
-                'Skilled Laborers / Construction / Drivers',
-                'Self-Employed / Sari-Sari Store / Vendors',
-                'OFWs',
-                'Students',
-                'Housewives / Homemakers',
+                'Teacher / Government Employee',
+                'Private Sector / Office Worker',
+                'Skilled Laborer / Driver',
+                'Self-Employed / Vendor',
+                'OFW',
+                'Student',
+                'Housewife / Homemaker',
                 'Retired',
                 'Unemployed',
-                'Others',
+                'Other',
                 'Not specified',
             ]);
             $voters = $this->emptyBuckets(['Registered Local', 'Registered Outside', 'Not Registered', 'Not specified']);
@@ -214,7 +216,7 @@ class DemographicsController extends Controller
                 if ($years !== null && $years >= 15 && $years <= 64) {
                     if ($occ === 'Unemployed') {
                         $unemployed++;
-                    } elseif (!in_array($occ, ['Students', 'Housewives / Homemakers', 'Retired', 'Not specified'], true)) {
+                    } elseif (!in_array($occ, ['Student', 'Housewife / Homemaker', 'Retired', 'Not specified'], true)) {
                         $employed++;
                     }
                 }
@@ -283,13 +285,15 @@ class DemographicsController extends Controller
             $garbage = $this->emptyBuckets(['Collected / segregated', 'Composting', 'Burning', 'Dumping', 'None']);
             $tenure = $this->emptyBuckets(['Owned', 'Rented', 'Rent-free / informal']);
             $structure = $this->emptyBuckets(['Concrete', 'Semi-Concrete', 'Wood', 'Light Materials', 'Unknown']);
+            // Same brackets as the BNS income report (ExtraConsolidations::incomeBracket)
             $income = $this->emptyBuckets([
                 'Below ₱5,000',
-                '₱5,000 - ₱9,999',
-                '₱10,000 - ₱19,999',
-                '₱20,000 - ₱39,999',
-                '₱40,000 and above',
-                'Not recorded',
+                '₱5,000 – ₱9,999',
+                '₱10,000 – ₱14,999',
+                '₱15,000 – ₱19,999',
+                '₱20,000 – ₱29,999',
+                '₱30,000 and above',
+                'Not Recorded',
             ]);
 
             $safeWater = 0;
@@ -304,13 +308,14 @@ class DemographicsController extends Controller
                 // income
                 $inc = $c->monthly_income;
                 if ($inc === null || $inc === '') {
-                    $income['Not recorded']++;
+                    $income['Not Recorded']++;
                 } else {
                     $inc = (float) $inc;
                     $income[$inc < 5000 ? 'Below ₱5,000'
-                        : ($inc < 10000 ? '₱5,000 - ₱9,999'
-                            : ($inc < 20000 ? '₱10,000 - ₱19,999'
-                                : ($inc < 40000 ? '₱20,000 - ₱39,999' : '₱40,000 and above')))]++;
+                        : ($inc < 10000 ? '₱5,000 – ₱9,999'
+                            : ($inc < 15000 ? '₱10,000 – ₱14,999'
+                                : ($inc < 20000 ? '₱15,000 – ₱19,999'
+                                    : ($inc < 30000 ? '₱20,000 – ₱29,999' : '₱30,000 and above'))))]++;
                 }
 
                 if (!$e) continue;
@@ -468,7 +473,7 @@ class DemographicsController extends Controller
                     'Sanitary toilet = water-sealed. The app does not separate closed pits from open pits.',
                     'Electricity % only counts households that answered the electricity question.',
                     'Unemployment rate = unemployed / (employed + unemployed) among residents aged 15-64, excluding students, homemakers and retirees.',
-                    'Education and occupation are free text in the app and are grouped by keyword; unmatched entries appear as Others.',
+                    'Education and occupation are free text in the app and are grouped by keyword (occupation and income use the same groups as the BNS reports); unmatched entries appear as Other.',
                     'Not captured by the app: Live-in / Common-Law civil status, unsafe-water type, closed vs open pit.',
                 ],
             ];
@@ -558,104 +563,35 @@ class DemographicsController extends Controller
         return 'Others';
     }
 
+    /** Same keyword rules and order as ExtraConsolidations::livelihoodOf() so both screens agree. */
     private function mapOccupation($value): string
     {
-        $v = strtolower(trim((string) $value));
-        if ($v === '' || in_array($v, ['n/a', 'na', '-'], true)) return 'Not specified';
+        $o = mb_strtolower(trim((string) $value));
+        if ($o === '' || in_array($o, ['n/a', 'na', '-'], true)) return 'Not specified';
+        if (in_array($o, ['none', 'unemployed', 'no work', 'wala'], true) || str_contains($o, 'unemploy')) {
+            return 'Unemployed';
+        }
 
-        $has = fn(array $needles) => (bool) array_filter($needles, fn($n) => str_contains($v, $n));
+        $rules = [
+            'OFW'                           => ['ofw', 'overseas', 'abroad', 'seaman', 'seafarer'],
+            'Student'                       => ['student', 'estudyante'],
+            'Housewife / Homemaker'         => ['housewife', 'house wife', 'homemaker', 'housekeeper'],
+            'Retired'                       => ['retired', 'pensioner', 'pensyonado'],
+            'Farmer / Agricultural Worker'  => ['farm', 'agri', 'magsasaka', 'planter'],
+            'Fisherfolk'                    => ['fisher', 'fish', 'mangingisda'],
+            'Teacher / Government Employee' => ['teacher', 'educator', 'professor', 'instructor', 'government', 'govt', 'barangay', 'kagawad', 'tanod', 'lgu', 'police', 'soldier'],
+            'Private Sector / Office Worker' => ['office', 'clerk', 'secretary', 'accountant', 'cashier', 'bank', 'call center', 'encoder', 'private', 'staff', 'manager', 'sales'],
+            'Skilled Laborer / Driver'      => ['driver', 'drayber', 'construction', 'carpenter', 'mason', 'welder', 'mechanic', 'electrician', 'laborer', 'labourer', 'plumber', 'tricycle', 'habal', 'helper', 'factory', 'worker'],
+            'Self-Employed / Vendor'        => ['vendor', 'sari-sari', 'sari sari', 'store', 'business', 'self-employed', 'self employed', 'tindera', 'tindero', 'entrepreneur', 'selling', 'tailor', 'salon', 'barber'],
+        ];
 
-        if ($has(['unemploy', 'jobless', 'no work', 'none', 'no job'])) return 'Unemployed';
-        if ($has(['student', 'pupil'])) return 'Students';
-        if ($has(['housewife', 'homemaker', 'house wife', 'house maker'])) return 'Housewives / Homemakers';
-        if ($has(['retire', 'pensioner'])) return 'Retired';
-        if ($has(['ofw', 'overseas', 'seaman', 'seafarer', 'abroad'])) return 'OFWs';
-        if ($has(['fisher', 'fishing'])) return 'Fisherfolk';
-        if ($has(['farm', 'agricultur', 'planter', 'cultivat', 'livestock', 'poultry'])) return 'Farmers / Agricultural Workers';
-        if ($has([
-            'teacher',
-            'educator',
-            'instructor',
-            'professor',
-            'government',
-            'govt',
-            'barangay',
-            'kagawad',
-            'tanod',
-            'bhw',
-            'bns',
-            'midwife',
-            'police',
-            'pnp',
-            'afp',
-            'soldier',
-            'lgu',
-            'civil servant'
-        ])) {
-            return 'Teachers / Government Employees';
+        foreach ($rules as $category => $keywords) {
+            foreach ($keywords as $keyword) {
+                if (str_contains($o, $keyword)) {
+                    return $category;
+                }
+            }
         }
-        if ($has([
-            'office',
-            'clerk',
-            'cashier',
-            'secretary',
-            'accountant',
-            'bank',
-            'sales',
-            'call center',
-            'bpo',
-            'private',
-            'company',
-            'employee',
-            'staff',
-            'encoder',
-            'receptionist',
-            'engineer',
-            'agent',
-            'security',
-            'guard'
-        ])) {
-            return 'Private Sector / Office Workers';
-        }
-        if ($has([
-            'vendor',
-            'sari',
-            'store',
-            'business',
-            'self',
-            'entrepreneur',
-            'seller',
-            'market',
-            'tindera',
-            'carinderia',
-            'barber',
-            'salon',
-            'dressmaker',
-            'tailor'
-        ])) {
-            return 'Self-Employed / Sari-Sari Store / Vendors';
-        }
-        if ($has([
-            'driver',
-            'construction',
-            'carpenter',
-            'mason',
-            'welder',
-            'mechanic',
-            'labor',
-            'electrician',
-            'plumber',
-            'painter',
-            'tricycle',
-            'habal',
-            'jeepney',
-            'operator',
-            'technician',
-            'factory',
-            'worker'
-        ])) {
-            return 'Skilled Laborers / Construction / Drivers';
-        }
-        return 'Others';
+        return 'Other';
     }
 }

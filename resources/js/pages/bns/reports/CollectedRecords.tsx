@@ -77,7 +77,7 @@ const DEMOGRAPHIC_TYPES = [
     },
     {
         value: "child-nutrition",
-        label: "Child Nutrition (0-23 mos)",
+        label: "Child Nutrition (0-59 mos)",
         icon: Baby,
         color: "red",
     },
